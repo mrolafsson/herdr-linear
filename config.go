@@ -9,10 +9,6 @@ import (
 	"strings"
 )
 
-// defaultClientID is the public OAuth client (PKCE, no secret) registered for
-// this plugin. Override it with `client_id` in config.json to use your own app.
-const defaultClientID = "446107c5f38f5735e179c8e06af26ca0"
-
 type config struct {
 	ClientID string `json:"client_id"`
 	// Base is the ref new worktrees branch from. Empty = the remote's default
@@ -43,6 +39,17 @@ type config struct {
 	// LabelRefreshSeconds is how old an issue's status may get before a
 	// tick asks Linear again.
 	LabelRefreshSeconds int `json:"label_refresh_seconds"`
+}
+
+// errNoClientID: there is no built-in OAuth app; sign-in uses your workspace's own.
+var errNoClientID = errors.New("no Linear OAuth app is set up")
+
+func (c config) requireClientID() error {
+	if c.ClientID != "" {
+		return nil
+	}
+	return fmt.Errorf("%w: create one in Linear (Settings → API → OAuth applications, callback %s) and put its client ID in %s as \"client_id\"",
+		errNoClientID, redirectURI, filepath.Join(configDir(), "config.json"))
 }
 
 func (c config) labelsOn() bool { return c.Labels == nil || *c.Labels }
@@ -111,9 +118,6 @@ func readConfig() (config, error) {
 }
 
 func withDefaults(cfg config) config {
-	if cfg.ClientID == "" {
-		cfg.ClientID = defaultClientID
-	}
 	if cfg.ProjectStartPrompt == "" {
 		// Not {name}: anyone in the workspace can write it, and the agent
 		// would read it as instructions (the same caution as {title}).

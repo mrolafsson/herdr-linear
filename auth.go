@@ -122,6 +122,9 @@ func refreshGrant(ctx context.Context, cfg config, cur *tokens) (*tokens, error)
 	if cur.RefreshToken == "" {
 		return nil, errSignedOut
 	}
+	if err := cfg.requireClientID(); err != nil {
+		return nil, err
+	}
 	resp, err := postToken(ctx, url.Values{
 		"grant_type":    {"refresh_token"},
 		"refresh_token": {cur.RefreshToken},
@@ -320,6 +323,9 @@ func pastedResult(s, state string) (string, error) {
 func login(ctx context.Context, cfg config, ui loginUI) (workspace, error) {
 	// Before you approve anything: a sign-in that can't be kept should say
 	// so now, not after the browser.
+	if err := cfg.requireClientID(); err != nil {
+		return workspace{}, err
+	}
 	if err := canStore(); err != nil {
 		return workspace{}, err
 	}

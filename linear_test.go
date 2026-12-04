@@ -107,7 +107,7 @@ func TestQueryGivesUpAfterSecondAuthError(t *testing.T) {
 		return 200, map[string]any{"access_token": "b", "refresh_token": "rt2", "expires_in": 3600}
 	})
 	fakeLinear(t, reply(401, map[string]any{}), reply(401, map[string]any{}))
-	c := &linearClient{cfg: config{}}
+	c := &linearClient{cfg: config{ClientID: "cid"}}
 	if _, err := c.myIssues(context.Background()); !errors.Is(err, errSignedOut) {
 		t.Fatalf("got %v, want errSignedOut", err)
 	}

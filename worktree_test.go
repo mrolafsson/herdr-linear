@@ -101,7 +101,7 @@ func TestConfigDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.ClientID != defaultClientID || cfg.StartPrompt != "" || cfg.AgentWaitSeconds != 90 {
+	if cfg.ClientID != "" || cfg.StartPrompt != "" || cfg.AgentWaitSeconds != 90 {
 		t.Fatalf("%+v", cfg)
 	}
 }

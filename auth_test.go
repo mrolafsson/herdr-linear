@@ -33,7 +33,7 @@ func TestConcurrentRefreshesTakeTurns(t *testing.T) {
 		wg.Add(1)
 		go func(i int) {
 			defer wg.Done()
-			got[i], _ = accessToken(context.Background(), config{}, "a", false)
+			got[i], _ = accessToken(context.Background(), config{ClientID: "cid"}, "a", false)
 		}(i)
 	}
 	wg.Wait()
@@ -143,7 +143,7 @@ func TestLogoutDuringARefreshStaysSignedOut(t *testing.T) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		_, _ = accessToken(context.Background(), config{}, "a", false)
+		_, _ = accessToken(context.Background(), config{ClientID: "cid"}, "a", false)
 	}()
 	<-inFlight
 	if _, err := logout(context.Background(), config{}, "", true); err != nil {
@@ -164,7 +164,7 @@ func TestTokenLockFailsClosed(t *testing.T) {
 	}
 	t.Setenv("HERDR_PLUGIN_STATE_DIR", f)
 	fakeTokenServer(t, func(url.Values) (int, any) { t.Error("refreshed without the lock"); return 500, nil })
-	if _, err := accessToken(context.Background(), config{}, "a", false); err == nil || !strings.Contains(err.Error(), "token lock") {
+	if _, err := accessToken(context.Background(), config{ClientID: "cid"}, "a", false); err == nil || !strings.Contains(err.Error(), "token lock") {
 		t.Fatalf("want a lock error, got %v", err)
 	}
 }
@@ -180,7 +180,7 @@ func TestTokenLockGivesUpInsteadOfWaitingForever(t *testing.T) {
 	}
 	defer unlock()
 	start := time.Now()
-	if _, err := accessToken(context.Background(), config{}, "a", false); err == nil || !strings.Contains(err.Error(), "busy") {
+	if _, err := accessToken(context.Background(), config{ClientID: "cid"}, "a", false); err == nil || !strings.Contains(err.Error(), "busy") {
 		t.Fatalf("want a busy error, got %v", err)
 	}
 	if d := time.Since(start); d > 2*time.Second {
@@ -501,7 +501,7 @@ func TestAccessTokenRefreshesNearExpiryAndRotates(t *testing.T) {
 func TestRefreshKeepsOldRefreshTokenWhenNoneReturned(t *testing.T) {
 	stored := fakeStore(t, &tokens{AccessToken: "old", RefreshToken: "rt-keep", ExpiresAt: time.Now()})
 	fakeTokenServer(t, func(url.Values) (int, any) { return 200, map[string]any{"access_token": "new"} })
-	if _, err := accessToken(context.Background(), config{}, "a", false); err != nil {
+	if _, err := accessToken(context.Background(), config{ClientID: "cid"}, "a", false); err != nil {
 		t.Fatal(err)
 	}
 	if (*stored).RefreshToken != "rt-keep" {
@@ -512,14 +512,28 @@ func TestRefreshKeepsOldRefreshTokenWhenNoneReturned(t *testing.T) {
 func TestRevokedRefreshTokenMeansSignedOut(t *testing.T) {
 	fakeStore(t, &tokens{AccessToken: "old", RefreshToken: "rt", ExpiresAt: time.Now()})
 	fakeTokenServer(t, func(url.Values) (int, any) { return 400, map[string]any{"error": "invalid_grant"} })
-	if _, err := accessToken(context.Background(), config{}, "a", false); !errors.Is(err, errSignedOut) {
+	if _, err := accessToken(context.Background(), config{ClientID: "cid"}, "a", false); !errors.Is(err, errSignedOut) {
 		t.Fatalf("got %v, want errSignedOut", err)
 	}
 }
 
 func TestNoStoredTokensMeansSignedOut(t *testing.T) {
 	fakeStore(t, nil)
-	if _, err := accessToken(context.Background(), config{}, "a", false); !errors.Is(err, errSignedOut) {
+	if _, err := accessToken(context.Background(), config{ClientID: "cid"}, "a", false); !errors.Is(err, errSignedOut) {
 		t.Fatalf("got %v", err)
+	}
+}
+
+func TestLoginWithoutClientIDAsksForOne(t *testing.T) {
+	_, err := login(context.Background(), config{}, loginUI{})
+	if !errors.Is(err, errNoClientID) {
+		t.Fatalf("got %v, want errNoClientID", err)
+	}
+}
+
+func TestRefreshWithoutClientIDAsksForOne(t *testing.T) {
+	_, err := refreshGrant(context.Background(), config{}, &tokens{RefreshToken: "r"})
+	if !errors.Is(err, errNoClientID) {
+		t.Fatalf("got %v, want errNoClientID", err)
 	}
 }
