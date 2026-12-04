@@ -20,38 +20,28 @@ import { tones, tint, countPill, stateIcon, projectIcon, PRIORITIES, priorityIco
 // to herdr-plugin.toml's version).
 export const LINEAR_VERSION = "0.14.5";
 
-// Puts that release on a machine, once: into a folder of its own version, so
-// it never touches a herdr-linear installed for the TUI (it shares its
-// sign-in). The archive is checked against the release's checksums before
-// it's used. Prints the binary's path.
-const PROVISION = String.raw`
-v=$1
-dest="$HOME/.local/share/herdr-linear/app/$v"
-bin="$dest/herdr-linear"
-[ -x "$bin" ] && { printf '%s' "$bin"; exit 0; }
-case "$(uname -s)" in Darwin) os=darwin ;; Linux) os=linux ;; *) echo "no herdr-linear for $(uname -s)" >&2; exit 1 ;; esac
-case "$(uname -m)" in x86_64|amd64) arch=amd64 ;; arm64|aarch64) arch=arm64 ;; *) echo "no herdr-linear for $(uname -m)" >&2; exit 1 ;; esac
-name="herdr-linear_$v""_$os""_$arch.tar.gz"
-url="https://github.com/MartinCamen/herdr-linear/releases/download/v$v"
-tmp=$(mktemp -d) || exit 1
-trap 'rm -rf "$tmp"' EXIT
-curl -fsSL "$url/$name" -o "$tmp/$name" && curl -fsSL "$url/checksums.txt" -o "$tmp/sums" || { echo "couldn't download herdr-linear $v" >&2; exit 1; }
-want=$(grep " $name\$" "$tmp/sums" | cut -d' ' -f1)
-if command -v sha256sum >/dev/null 2>&1; then have=$(sha256sum "$tmp/$name" | cut -d' ' -f1); else have=$(shasum -a 256 "$tmp/$name" | cut -d' ' -f1); fi
-[ -n "$want" ] && [ "$want" = "$have" ] || { echo "herdr-linear $v didn't match its checksum" >&2; exit 1; }
-tar -xzf "$tmp/$name" -C "$tmp" herdr-linear || exit 1
-mkdir -p "$dest" && mv "$tmp/herdr-linear" "$bin.new" && chmod 755 "$bin.new" && mv "$bin.new" "$bin" || exit 1
-printf '%s' "$bin"
-`;
+// SHA-256 of each release archive, pinned here rather than read from the
+// release itself: a replaced release is refused. scripts/pin-checksums.sh
+// fills these in after a release. A platform with no pin isn't downloaded
+// at all (install.sh --app builds it from the checkout instead).
+export const LINEAR_SHA256 = {
+};
+
+// Puts that release on a machine, once (provision.sh, run there through sh -c
+// so a remote machine needs nothing of this mod). Prints the binary's path.
+const PROVISION = `${appHome()}/mods/linear/provision.sh`;
+const PINS = Object.entries(LINEAR_SHA256).map(([platform, sum]) => `${platform}=${sum}`).join("\n");
 
 const binaries = new Map();
 function binary(machine) {
   const k = machine ?? "";
   if (!binaries.has(k)) {
-    const p = exec("sh", ["-c", PROVISION, "sh", LINEAR_VERSION], { on: machine }).then((r) => {
-      if (r.code !== 0 || !r.stdout.trim()) throw new Error(r.stderr.trim().split("\n").pop() || `herdr-linear: exit ${r.code}`);
-      return r.stdout.trim();
-    });
+    const p = fs.readFile(PROVISION, "utf8")
+      .then((script) => exec("sh", ["-c", script, "sh", LINEAR_VERSION, PINS], { on: machine }))
+      .then((r) => {
+        if (r.code !== 0 || !r.stdout.trim()) throw new Error(r.stderr.trim().split("\n").pop() || `herdr-linear: exit ${r.code}`);
+        return r.stdout.trim();
+      });
     p.catch(() => binaries.delete(k));
     binaries.set(k, p);
   }

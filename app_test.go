@@ -194,3 +194,13 @@ func TestAppWorktree(t *testing.T) {
 		t.Fatal("removed the repo's own checkout")
 	}
 }
+
+func TestAppModProvisionsWithTheTestedScriptAndItsPins(t *testing.T) {
+	js, err := os.ReadFile("app/mods/linear/main.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(js), "mods/linear/provision.sh") || !strings.Contains(string(js), "LINEAR_SHA256") || strings.Contains(string(js), "checksums.txt") {
+		t.Fatal("main.js should run provision.sh with LINEAR_SHA256, not trust the release's checksums.txt")
+	}
+}
