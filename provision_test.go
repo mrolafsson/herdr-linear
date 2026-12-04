@@ -121,3 +121,33 @@ func TestProvisionDownloadsFromTheFork(t *testing.T) {
 		t.Fatalf("curl called with %q", run.curlArgs)
 	}
 }
+
+func TestPinChecksumsWritesTheReleaseSumsIntoTheMod(t *testing.T) {
+	dir := t.TempDir()
+	stub := filepath.Join(dir, "stub")
+	if err := os.MkdirAll(filepath.Join(dir, "repo/app/mods/linear"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(stub, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	mod := filepath.Join(dir, "repo/app/mods/linear/main.js")
+	if err := os.WriteFile(mod, []byte("before\nexport const LINEAR_SHA256 = {\n  \"old_one\": \"x\",\n};\nafter\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	sums := strings.Repeat("a", 64) + "  herdr-linear_1.2.3_darwin_arm64.tar.gz\n" + strings.Repeat("b", 64) + "  herdr-linear_1.2.3_linux_amd64.tar.gz\n"
+	curl := "#!/bin/sh\nprintf '%s' '" + sums + "'\n"
+	if err := os.WriteFile(filepath.Join(stub, "curl"), []byte(curl), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	command := exec.Command("sh", "scripts/pin-checksums.sh", "1.2.3", mod)
+	command.Env = append(os.Environ(), "PATH="+stub+":"+os.Getenv("PATH"))
+	if output, err := command.CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, output)
+	}
+	got, _ := os.ReadFile(mod)
+	want := "before\nexport const LINEAR_SHA256 = {\n  \"darwin_arm64\": \"" + strings.Repeat("a", 64) + "\",\n  \"linux_amd64\": \"" + strings.Repeat("b", 64) + "\",\n};\nafter\n"
+	if string(got) != want {
+		t.Fatalf("got\n%s\nwant\n%s", got, want)
+	}
+}
