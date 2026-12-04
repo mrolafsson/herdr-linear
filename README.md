@@ -49,12 +49,12 @@ machine it's connected to, and in a [herdr](https://herdr.dev) TUI popup.
 ### In the Herdr app
 
 Ask the agent in your Herdr window to *add the mod at
-github.com/mrolafsson/herdr-linear/tree/main/app*: it follows the app's own
+github.com/MartinCamen/herdr-linear/tree/main/app*: it follows the app's own
 steps (it reads the mod, copies it into `mods/`, merges its keys and checks
 it). Or from a terminal:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/mrolafsson/herdr-linear/main/install.sh | sh -s -- --app
+curl -fsSL https://raw.githubusercontent.com/MartinCamen/herdr-linear/main/install.sh | sh -s -- --app
 ```
 
 That's all: the mod fetches what it needs onto the machines it works on by
@@ -64,7 +64,7 @@ first time, it offers to sign you in.
 ### In the herdr TUI
 
 ```sh
-herdr plugin install mrolafsson/herdr-linear
+herdr plugin install MartinCamen/herdr-linear
 ```
 
 herdr clones the repo and runs `scripts/build.sh`, which builds
@@ -130,7 +130,7 @@ They share the sign-in.
 ### Install from a local checkout
 
 ```sh
-git clone https://github.com/mrolafsson/herdr-linear
+git clone https://github.com/MartinCamen/herdr-linear
 sh herdr-linear/scripts/build.sh
 herdr plugin link "$PWD/herdr-linear"
 ```
@@ -291,7 +291,7 @@ there is nothing to configure.
 | --- | --- |
 | [herdr-recap](https://github.com/mrolafsson/herdr-recap) | Every agent in one list. An agent's pull request and its Linear issue are links there: a click, or `ctrl+g` / `ctrl+l`, opens it in the plugin it belongs to. Snoozed agents have a tab of their own: `ctrl+s` snoozes an agent, in Snooze's popup, and `ctrl+w` wakes one. |
 | [herdr-github](https://github.com/mrolafsson/herdr-github) | Tags every space and agent with its branch's pull request (`#482 ✓ approved`), which Recap shows and groups its agents by. Opens straight on an agent's PR when Recap asks. |
-| **[herdr-linear](https://github.com/mrolafsson/herdr-linear)** (this one) | Tags every space and agent with the Linear issue its branch is named for (`ENG-142 In Progress`), which Recap shows. Opens straight on that issue when Recap asks. |
+| **[herdr-linear](https://github.com/MartinCamen/herdr-linear)** (this one) | Tags every space and agent with the Linear issue its branch is named for (`ENG-142 In Progress`), which Recap shows. Opens straight on that issue when Recap asks. |
 | [herdr-snooze](https://github.com/mrolafsson/herdr-snooze) | Hides an agent, or a whole space, from herdr's Agents panel until a time you pick, or until the agent's done or its pull request is merged (from herdr-github's labels). Tags each snoozed agent with when it wakes (`💤 17:30`, `💤 till done`), which Recap shows. Opens straight on an agent when Recap asks, and opens Recap on one with `r`. |
 | [herdr-vitals](https://github.com/mrolafsson/herdr-vitals) | How the machine is doing: right of Recap's tabs, a small graph of its CPU and a gauge of its memory, yellow from 80% and red from 90%, when there's room. A click on it opens Vitals on every machine you work on, and `esc` comes back. |
 | [herdr-file-transfer](https://github.com/mrolafsson/herdr-file-transfer) | Files between the machine you're at and the server herdr runs on. Chooses the files a new issue attaches (`ctrl+f`): any on the server, or one brought over from your Mac, or from an iPad with Taildrop. See [Attaching files](#attaching-files). |

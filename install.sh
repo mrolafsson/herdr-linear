@@ -6,13 +6,13 @@
 #   sh install.sh --app    the Herdr app's Linear mod
 #
 # From anywhere, in one line:
-#   curl -fsSL https://raw.githubusercontent.com/mrolafsson/herdr-linear/main/install.sh | sh -s -- --app
+#   curl -fsSL https://raw.githubusercontent.com/MartinCamen/herdr-linear/main/install.sh | sh -s -- --app
 #
 # The app's mod needs nothing else installed: it offers to sign you in to
 # Linear, and fetches the herdr-linear it's part of onto each machine it works
 # on the first time, checked against the release's checksums.
 set -eu
-REPO=mrolafsson/herdr-linear
+REPO=MartinCamen/herdr-linear
 
 tui() {
 	command -v herdr >/dev/null 2>&1 || { echo "herdr isn't installed: https://herdr.dev" >&2; return 1; }

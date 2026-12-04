@@ -1,4 +1,4 @@
-module github.com/mrolafsson/herdr-linear
+module github.com/MartinCamen/herdr-linear
 
 // A minimum, not a preference: earlier 1.26 patches have a reachable HTTP/2
 // hang (GO-2026-4918) and TLS bugs. An older Go fetches this one to build,

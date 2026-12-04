@@ -9,7 +9,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 
-REPO="mrolafsson/herdr-linear"
+REPO="MartinCamen/herdr-linear"
 mkdir -p bin
 
 # HERDR_LINEAR_PREBUILT=1 downloads even with Go installed (scripts/test-build.sh

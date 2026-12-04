@@ -32,7 +32,7 @@ bin="$dest/herdr-linear"
 case "$(uname -s)" in Darwin) os=darwin ;; Linux) os=linux ;; *) echo "no herdr-linear for $(uname -s)" >&2; exit 1 ;; esac
 case "$(uname -m)" in x86_64|amd64) arch=amd64 ;; arm64|aarch64) arch=arm64 ;; *) echo "no herdr-linear for $(uname -m)" >&2; exit 1 ;; esac
 name="herdr-linear_$v""_$os""_$arch.tar.gz"
-url="https://github.com/mrolafsson/herdr-linear/releases/download/v$v"
+url="https://github.com/MartinCamen/herdr-linear/releases/download/v$v"
 tmp=$(mktemp -d) || exit 1
 trap 'rm -rf "$tmp"' EXIT
 curl -fsSL "$url/$name" -o "$tmp/$name" && curl -fsSL "$url/checksums.txt" -o "$tmp/sums" || { echo "couldn't download herdr-linear $v" >&2; exit 1; }

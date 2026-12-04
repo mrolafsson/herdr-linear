@@ -29,7 +29,7 @@ machine:
 
 A popup mod (`mod.json`: an overlay popup at the top, 80% of the window),
 opened with ⌘L. It's the Herdr app's side of
-[herdr-linear](https://github.com/mrolafsson/herdr-linear), whose code does
+[herdr-linear](https://github.com/MartinCamen/herdr-linear), whose code does
 the work.
 
 ## Installing it (for the agent adding it)
