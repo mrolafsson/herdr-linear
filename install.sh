@@ -3,14 +3,11 @@
 #
 #   sh install.sh          whichever of the two is on this computer (both: both)
 #   sh install.sh --tui    the herdr plugin (herdr plugin install)
-#   sh install.sh --app    the Herdr app's Linear mod
+#   sh install.sh --app    the Herdr app's Linear mod, from this checkout
 #
-# From anywhere, in one line:
-#   curl -fsSL https://raw.githubusercontent.com/MartinCamen/herdr-linear/main/install.sh | sh -s -- --app
-#
-# The app's mod needs nothing else installed: it offers to sign you in to
-# Linear, and fetches the herdr-linear it's part of onto each machine it works
-# on the first time, checked against the release's checksums.
+# --app installs the mod from this checkout and, with Go installed, builds the
+# herdr-linear it runs into the folder the mod looks in first. Without Go the
+# mod downloads its release, checked against the checksums pinned in main.js.
 set -eu
 REPO=MartinCamen/herdr-linear
 
@@ -42,23 +39,26 @@ app() {
 	cli=$(app_cli)
 	here=$(cd "$(dirname "$0")" 2>/dev/null && pwd || true)
 	src="$here/app"
-	if [ ! -d "$src/mods/linear" ]; then
-		# Run through curl: the latest release's copy.
-		tag=$(curl -fsSL "https://api.github.com/repos/$REPO/releases/latest" | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | head -n 1)
-		[ -n "$tag" ] || { echo "couldn't find herdr-linear's latest release" >&2; return 1; }
-		tmp=$(mktemp -d)
-		trap 'rm -rf "$tmp"' EXIT
-		curl -fsSL "https://github.com/$REPO/archive/refs/tags/$tag.tar.gz" | tar -xz -C "$tmp"
-		src=$(echo "$tmp"/*/app)
-		[ -d "$src/mods/linear" ] || { echo "herdr-linear $tag has no app mod: it's in 0.14.0 and later" >&2; return 1; }
-	fi
+	[ -d "$src/mods/linear" ] || { echo "run install.sh from a herdr-linear checkout" >&2; return 1; }
+	build_for_app "$here"
 	mkdir -p "$home/mods/linear"
 	cp -R "$src/mods/linear/." "$home/mods/linear/"
 	keys "$src/keys.json" "$home/keys.json"
-	if [ -n "$cli" ]; then
+	if [ -n "$cli" ] && [ -z "${HERDR_LINEAR_SKIP_CHECK:-}" ]; then
 		"$cli" check "$home/mods/linear"
 	fi
 	echo "Linear is installed: ⌘L opens it."
+}
+
+# Builds this checkout's herdr-linear where the mod's provision.sh looks first
+# (~/.local/share/herdr-linear/app/<version>/), so nothing is downloaded.
+build_for_app() {
+	command -v go >/dev/null 2>&1 || { echo "Go isn't installed: the mod will download its pinned release instead" >&2; return 0; }
+	version=$(sed -n 's/^version *= *"\(.*\)"/\1/p' "$1/herdr-plugin.toml" | head -n 1)
+	dest="$HOME/.local/share/herdr-linear/app/$version"
+	mkdir -p "$dest"
+	(cd "$1" && go build -trimpath -ldflags "-s -w" -o "$dest/herdr-linear.new" .)
+	mv "$dest/herdr-linear.new" "$dest/herdr-linear"
 }
 
 # Adds the mod's keys to the person's keys.json: its sections and keys, never

@@ -204,3 +204,30 @@ func TestAppModProvisionsWithTheTestedScriptAndItsPins(t *testing.T) {
 		t.Fatal("main.js should run provision.sh with LINEAR_SHA256, not trust the release's checksums.txt")
 	}
 }
+
+func TestInstallAppBuildsTheBinaryTheModRuns(t *testing.T) {
+	if testing.Short() {
+		t.Skip("builds herdr-linear")
+	}
+	home := t.TempDir()
+	appHome := filepath.Join(home, "herdr-app")
+	if err := os.MkdirAll(appHome, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	install := exec.Command("sh", "install.sh", "--app")
+	install.Env = append(os.Environ(), "HOME="+home, "HERDR_APP_HOME="+appHome, "HERDR_LINEAR_SKIP_CHECK=1")
+	for _, name := range []string{"GOCACHE", "GOMODCACHE", "GOPATH"} {
+		value, err := exec.Command("go", "env", name).Output()
+		if err != nil {
+			t.Fatal(err)
+		}
+		install.Env = append(install.Env, name+"="+strings.TrimSpace(string(value)))
+	}
+	if output, err := install.CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, output)
+	}
+	built := filepath.Join(home, ".local/share/herdr-linear/app", appVersion, "herdr-linear")
+	if info, err := os.Stat(built); err != nil || info.Mode()&0o111 == 0 {
+		t.Fatalf("no runnable %s: %v", built, err)
+	}
+}
