@@ -34,10 +34,16 @@ the work.
 
 ## Installing it (for the agent adding it)
 
+Run `sh install.sh --app` from the person's herdr-linear checkout: it does
+the steps below and builds herdr-linear for the mod. By hand:
+
 1. Copy `mods/linear/` to `~/.config/herdr-app/mods/linear/`.
 2. Merge `keys.json` into the person's: add its sections and keys; ask
    before replacing a key they already bind to something else.
 3. `herdr-app check ~/.config/herdr-app/mods/linear`.
+
+Signing in needs the person's own Linear OAuth app: its client ID as
+`client_id` in `~/.config/herdr/plugins/config/herdr-linear/config.json`.
 
 **Already installed? That's an update, not a clash.** If `mods/linear/`
 exists and is this mod (its `main.js` sets `LINEAR_VERSION` and fetches
@@ -54,7 +60,8 @@ in a mod named `linear`: renamed, they open them in the browser instead.
 
 That's all. **Don't install herdr-linear, or anything else, on any
 machine, and don't sign in for the person:** the mod fetches the
-herdr-linear release it needs onto each machine it works on by itself, and
+herdr-linear release it needs onto each machine without one by itself, if
+`LINEAR_SHA256` pins it, and
 offers the sign-in when there's none (a terminal running
 `herdr-linear login`, which opens Linear in their browser). It shares the
 sign-in with herdr-linear's TUI plugin, so a machine signed in to either is
@@ -73,11 +80,12 @@ while it's open, shows a made-up workspace.
   an issue, a project, its status, starting it, creating one. Tokens stay
   where herdr-linear keeps them (the macOS keychain, the Linux keyring or a
   file only the person can read); the mod never sees them.
-- **Runs programs and reaches the network:** the first time it asks a
-  machine, it downloads the herdr-linear release it names
-  (`LINEAR_VERSION` in `main.js`) from GitHub for that machine, checks it
-  against the release's `checksums.txt`, and keeps it in
-  `~/.local/share/herdr-linear/app/<version>/`, apart from any TUI install.
+- **Runs programs and reaches the network:** it runs the herdr-linear in
+  `~/.local/share/herdr-linear/app/<version>/`, apart from any TUI
+  install, which `install.sh --app` builds from the checkout. On a machine
+  without one, `provision.sh` downloads the release it names
+  (`LINEAR_VERSION` in `main.js`) from GitHub over HTTPS only, and refuses
+  it unless it matches the SHA-256 pinned in `LINEAR_SHA256`.
 - **Worktrees:** on the machine of the shown space, in its repo (or the
   team's, from `repos` in herdr-linear's `config.json`), it adds a worktree
   in `~/.herdr/worktrees/<repo>/<branch>` (as the app's own worktree mod

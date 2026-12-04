@@ -48,18 +48,19 @@ machine it's connected to, and in a [herdr](https://herdr.dev) TUI popup.
 
 ### In the Herdr app
 
-Ask the agent in your Herdr window to *add the mod at
-github.com/MartinCamen/herdr-linear/tree/main/app*: it follows the app's own
-steps (it reads the mod, copies it into `mods/`, merges its keys and checks
-it). Or from a terminal:
+From a checkout you've reviewed:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/MartinCamen/herdr-linear/main/install.sh | sh -s -- --app
+git clone https://github.com/MartinCamen/herdr-linear
+sh herdr-linear/install.sh --app
 ```
 
-That's all: the mod fetches what it needs onto the machines it works on by
-itself (see [In the Herdr app](#in-the-herdr-app-1)). ⌘L opens it; the
-first time, it offers to sign you in.
+It copies the mod into `mods/`, merges its keys, checks it and, with Go
+installed, builds the herdr-linear it runs from that checkout. Without Go,
+the mod downloads its release instead, checked against the checksums pinned
+in `main.js` (see [In the Herdr app](#in-the-herdr-app-1)). Sign-in needs
+your own Linear OAuth app first: see [Your own OAuth app](#privacy-and-security).
+⌘L opens it.
 
 ### In the herdr TUI
 
@@ -199,10 +200,12 @@ request's (`l`). `esc` goes back to where you came from.
 **How it works.** The mod is the plugin's own code: it runs
 `herdr-linear app` (one JSON request in, one answer out) on the machine
 you're signed in on for Linear, and on the space's machine for a worktree.
-The first time it asks a machine, it downloads the herdr-linear release it
-names (`LINEAR_VERSION` in `main.js`), checks it against the release's
-`checksums.txt`, and keeps it in `~/.local/share/herdr-linear/app/<version>/`,
-apart from any TUI install. `herdr-app do linear.demo`, while it's open,
+It runs the herdr-linear in `~/.local/share/herdr-linear/app/<version>/`,
+apart from any TUI install: built there by `install.sh --app`, or, the first
+time it asks a machine without one, downloaded from the release it names
+(`LINEAR_VERSION` in `main.js`, by `provision.sh`) over HTTPS only and
+refused unless it matches the SHA-256 pinned in `LINEAR_SHA256`. A platform
+with no pin is never downloaded. `herdr-app do linear.demo`, while it's open,
 switches to the demo workspace.
 
 ## Try it without an account
@@ -651,7 +654,7 @@ herdr plugin config-dir herdr-linear
 | `labels`             | `true`                     | The [sidebar labels](#sidebar-labels): `$issue`, `$issue_state`, `$issue_title` on each space and agent. `false` turns them off. |
 | `label_refresh_seconds` | `120`                   | How old an issue's status may get before Linear is asked again.                                  |
 | `theme`              | asks the terminal          | `dark` or `light`, if the automatic choice is wrong: the base for rendered Markdown, and which of herdr's themes applies when herdr's `auto_switch` is on. |
-| `client_id`          | this plugin's OAuth app    | Use your own Linear OAuth app instead; see below.                                                |
+| `client_id`          | required                   | Your Linear OAuth app's client ID; signing in refuses to start without it. See [Your own OAuth app](#privacy-and-security). |
 
 There's a copy of this in [`config.example.json`](config.example.json).
 
@@ -848,7 +851,7 @@ control characters removed before anything is shown. A title can't rewrite
 your clipboard, retitle your terminal or fake what's on screen. "Open in
 Linear" only opens `https` links on `linear.app`.
 
-**Your own OAuth app.** To use an OAuth app you control, create one in Linear
+**Your own OAuth app.** There's no built-in one: create one in Linear
 (Settings → API → OAuth applications) with the callback URL
 `http://localhost:47821/callback`, and put its client ID in `config.json` as
 `client_id`. No secret is needed. Make it **public** unless you'll only ever
@@ -1044,11 +1047,15 @@ the demo's data is in [`demo.go`](demo.go).
 
 1. Bump `version` in `herdr-plugin.toml` and move the `CHANGELOG.md` entry out
    of *unreleased*.
+   Set `LINEAR_VERSION` in `app/mods/linear/main.js` to the same version.
 2. Commit, then tag the same version: `git tag v0.2.0 && git push --tags`.
+3. Once the release is published, pin its archives into the app mod and
+   commit that: `sh scripts/pin-checksums.sh 0.2.0`.
 
 The release workflow checks that the tag matches the manifest, runs the tests,
 and publishes macOS and Linux binaries (arm64 and amd64) with GoReleaser. Those binaries
-are what `scripts/build.sh` downloads on machines without Go.
+are what `scripts/build.sh` downloads on machines without Go, and what the app
+mod downloads where `install.sh --app` didn't build one.
 
 ## License
 
