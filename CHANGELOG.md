@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **The app's popup opens with your lists in place.** The lists kept from last
+  time never showed unless you had switched workspaces, so each opening began
+  short, on Loading, and then grew. They now show at once, the popup keeps one
+  height, and lists less than 30 seconds old aren't asked for again.
+
 ## 0.14.5 - 2026-11-07
 
 - **The installer finds the Herdr app when it came from the .dmg.**
