@@ -108,9 +108,15 @@ const ISSUE_KEY = /^(?:[A-Za-z][A-Za-z0-9_]*-)?\d{1,9}$/;
 const MIN_SEARCH = 3; // minSearchLen in linear.go
 // Where the lists are kept between openings.
 const CACHE = `${appHome()}/linear-cache.json`;
+// The lists of CACHE in memory, when each was asked for, and when an issue was
+// last changed from here: shared by every opening, as a module outlives its views.
+const kept = { cache: null, asked: new Map(), changed: 0 };
+// Lists this recent aren't asked for again on opening.
+const FRESH_MS = 30000;
+const CHANGES = new Set(["set-state", "start", "create"]);
 
-// The list's heights: a heading's, a row's (34 and a gap), and the most it
-// takes before it scrolls.
+// The list's heights: a heading's, a row's (34 and a gap), and its own, the
+// same however many rows it has, so the popup doesn't resize.
 const HEADING_H = 30;
 const ROW_H = 36;
 const LIST_H = 560;
@@ -183,11 +189,12 @@ export default class Linear extends View {
       if (first) this.pickProject(first.id, cx);
     });
     this.desc.on("submit", (_e, cx) => this.submit(cx));
+    if (kept.cache) this.showCache();
     this.input.focus();
     cx.timer.after(400, () => this.screen === "list" && this.input.focus());
 
     cx.spawn(async (cx) => {
-      await this.readCache(cx);
+      if (!kept.cache) await this.readCache(cx);
       await this.start(cx);
       if (p.issue) await this.openByKey(p.issue, cx);
       cx.notify();
@@ -251,6 +258,7 @@ export default class Linear extends View {
   }
 
   async linear(req) {
+    if (!this.demo && CHANGES.has(req.op)) kept.changed = Date.now();
     if (this.demo) return ask({ ...req, demo: true }, null);
     if (this.on == null) await this.findLinear();
     try {
@@ -278,7 +286,7 @@ export default class Linear extends View {
       if (this.signedOut) this.keys.focus();
       return cx.notify();
     }
-    this.loadAll(cx);
+    this.loadAll(cx, FRESH_MS);
   }
 
   // Signs in in a terminal of its own, on this computer, where the browser
@@ -311,9 +319,17 @@ export default class Linear extends View {
 
   // ── lists ──────────────────────────────────────────────────────────────
 
-  loadAll(cx) {
-    for (const t of TABS) this.load(t.id, cx);
+  loadAll(cx, maxAge = 0) {
+    for (const t of TABS) if (!this.isFresh(t.id, maxAge)) this.load(t.id, cx);
     if (this.drilled) this.loadProject(this.drilled, cx);
+  }
+
+  // Whether the list shown is the kept one, asked for within maxAge and since
+  // the last change made here.
+  isFresh(tab, maxAge) {
+    const items = kept.cache?.lists?.[this.ws]?.[tab];
+    const asked = kept.asked.get(`${this.ws}/${tab}`) ?? 0;
+    return !this.demo && Boolean(items) && this.lists[tab]?.items === items && asked > kept.changed && Date.now() - asked < maxAge;
   }
 
   // The lists as they were last time, for the workspace shown, at once on
@@ -323,27 +339,35 @@ export default class Linear extends View {
     if (this.demo) return;
     // Only a convenience: one that can't be read must not stop the popup.
     try {
-      this.cache = JSON.parse((await fs.readFile(CACHE, "utf8").catch(() => null)) ?? "{}");
+      kept.cache = JSON.parse((await fs.readFile(CACHE, "utf8").catch(() => null)) ?? "{}");
     } catch {
-      this.cache = {};
+      kept.cache = {};
     }
-    if (!this.workspaces.length && this.cache.workspaces) this.workspaces = this.cache.workspaces;
-    this.seedAll();
+    this.showCache();
     cx.notify();
   }
 
+  showCache() {
+    if (this.demo) return;
+    if (!this.workspaces.length && kept.cache.workspaces) this.workspaces = kept.cache.workspaces;
+    // "workspace" is only stored once you've switched: until then it's the first.
+    if (!this.ws) this.ws = this.workspaces[0]?.id ?? "";
+    this.seedAll();
+  }
+
   seedAll() {
-    const kept = this.cache?.lists?.[this.ws];
-    if (!kept || this.demo) return;
+    const lists = kept.cache?.lists?.[this.ws];
+    if (!lists || this.demo) return;
     for (const t of TABS) {
       const l = this.lists[t.id];
-      if (kept[t.id] && !(l?.loaded && !l.cached)) this.lists[t.id] = { ...l, items: kept[t.id], loaded: true, cached: true, loading: l?.loading };
+      if (lists[t.id] && !(l?.loaded && !l.cached)) this.lists[t.id] = { ...l, items: lists[t.id], loaded: true, cached: true, loading: l?.loading };
     }
   }
 
-  keep(tab, items) {
+  keep(tab, items, asked) {
     if (this.demo || tab === "project") return;
-    const c = (this.cache ??= {});
+    kept.asked.set(`${this.ws}/${tab}`, asked);
+    const c = (kept.cache ??= {});
     c.workspaces = this.workspaces;
     ((c.lists ??= {})[this.ws] ??= {})[tab] = items;
     this.saveCache();
@@ -357,7 +381,7 @@ export default class Linear extends View {
     this.saving = true;
     do {
       this.saveAgain = false;
-      await fs.writeFile(CACHE, JSON.stringify(this.cache)).catch(() => {});
+      await fs.writeFile(CACHE, JSON.stringify(kept.cache)).catch(() => {});
     } while (this.saveAgain);
     this.saving = false;
   }
@@ -368,6 +392,7 @@ export default class Linear extends View {
     l.loading = true;
     cx.notify();
     const ws = this.ws;
+    const asked = Date.now();
     cx.spawn(async (cx) => {
       try {
         const res = await this.linear(req);
@@ -381,7 +406,7 @@ export default class Linear extends View {
         l.warning = res.warning ?? "";
         l.error = "";
         l.cached = false;
-        this.keep(tab, l.items);
+        this.keep(tab, l.items, asked);
       } catch (e) {
         l.error = e?.signedOut ? "Signed out of this workspace: sign in again." : String(e?.message ?? e);
       }
@@ -495,7 +520,12 @@ export default class Linear extends View {
   async openByKey({ key, workspaceKey }, cx) {
     if (!this.demo && workspaceKey) {
       const w = this.workspaces.find((w) => w.urlKey === workspaceKey);
-      if (w) this.ws = w.id;
+      if (w && w.id !== this.ws) {
+        this.ws = w.id;
+        this.lists = {};
+        this.seedAll();
+        this.loadAll(cx);
+      }
     }
     try {
       const res = await this.linear({ op: "find", key });
@@ -1189,7 +1219,7 @@ export default class Linear extends View {
 
   listView(o) {
     const { notes, entries, after } = this.listBody(o);
-    return v_flex().flex_1().min_h(0).gap(2)
+    return v_flex().h(LIST_H).min_h(0).flex_shrink(1).gap(2)
       .children(notes)
       .when(entries.length > 0, (el) => el.child(
         div().relative().h(Math.min(LIST_H, entries.reduce((h, e) => h + e.h, 0))).min_h(0).flex_shrink(1)
